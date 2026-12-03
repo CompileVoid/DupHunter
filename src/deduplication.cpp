@@ -22,7 +22,6 @@ compute_file_hash(const std::filesystem::path &path,
   constexpr size_t buffer_size = 64 * 1024;
   std::vector<char> buffer(buffer_size);
 
-  // FNV-1a
   uint64_t hash = 14695981039346656037ULL;
   constexpr uint64_t prime = 1099511628211ULL;
 
@@ -62,7 +61,7 @@ uint64_t compute_full_hash(const std::filesystem::path &path) {
   return compute_file_hash(path, std::numeric_limits<size_t>::max());
 }
 
-// Тип результата задачи хэширования: (файл, его хэш)
+
 using HashResult = std::pair<duphunter::FileEntry, uint64_t>;
 
 } // namespace

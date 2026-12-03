@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DupHunter VERSION 0.1.0 LANGUAGES CXX)
+project(DupHunter VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
 option(DUPHUNTER_ENABLE_SANITIZERS "Enable ASan/UBSan" OFF)
+find_package(unofficial-sqlite3 CONFIG REQUIRED)
 
 add_library(dh_warnings INTERFACE)
 if(MSVC)
@@ -27,7 +28,8 @@ if(DUPHUNTER_ENABLE_SANITIZERS)
     endif()
 endif()
 
-add_library(duphunter_core src/core.cpp src/scanner.cpp src/thread_pool.cpp src/deduplication.cpp src/cli.cpp)
+add_library(duphunter_core src/core.cpp src/scanner.cpp src/thread_pool.cpp src/deduplication.cpp src/cli.cpp src/db.cpp)
+target_link_libraries(duphunter_core PUBLIC unofficial::sqlite3::sqlite3)
 target_include_directories(duphunter_core PUBLIC include)
 target_link_libraries(duphunter_core PUBLIC dh_sanitizers PRIVATE dh_warnings)
 
