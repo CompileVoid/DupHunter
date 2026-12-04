@@ -28,6 +28,7 @@ out/
 *.a
 *.pdb
 *.ilk
+*.db
 
 # CMake generated files
 CMakeCache.txt
