@@ -1,10 +1,14 @@
 #include "duphunter/deduplication.h"
 #include "duphunter/thread_pool.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <future>
 #include <limits>
+#include <map>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -61,7 +65,6 @@ uint64_t compute_full_hash(const std::filesystem::path &path) {
   return compute_file_hash(path, std::numeric_limits<size_t>::max());
 }
 
-
 using HashResult = std::pair<duphunter::FileEntry, uint64_t>;
 
 } // namespace
@@ -115,29 +118,62 @@ DeduplicationResult find_duplicates(const ScanResult &scan_result,
     }
   }
 
-  std::vector<std::future<HashResult>> full_futures;
-  for (const auto &hash_group : partial_hash_candidates) {
-    full_futures.reserve(full_futures.size() + hash_group.size());
-    for (const auto &file : hash_group) {
-      full_futures.push_back(pool.submit([file]() -> HashResult {
-        uint64_t hash = compute_full_hash(file.path);
-        return {file, hash};
-      }));
+  std::vector<FileEntry> candidates;
+  for (const auto &g : partial_hash_candidates) {
+    candidates.insert(candidates.end(), g.begin(), g.end());
+  }
+
+  std::map<std::pair<uintmax_t, uint64_t>, std::vector<FileEntry>>
+      groups_by_full;
+
+  std::vector<std::pair<FileEntry, std::int64_t>> misses;
+
+  for (const auto &f : candidates) {
+    const std::int64_t mtime = file_mtime(f.path);
+    if (options.cache) {
+      const auto e = options.cache->lookup(f.path);
+      if (e && e->size_bytes == f.size_bytes && e->mtime == mtime) {
+        groups_by_full[{f.size_bytes, e->hash}].push_back(f);
+        ++result.cache_hits;
+        continue;
+      }
     }
+    misses.emplace_back(f, mtime);
+  }
+  result.cache_misses = options.cache ? misses.size() : 0;
+
+  std::vector<std::future<HashResult>> full_futures;
+  full_futures.reserve(misses.size());
+  for (const auto &m : misses) {
+    full_futures.push_back(pool.submit([f = m.first]() -> HashResult {
+      return {f, compute_full_hash(f.path)};
+    }));
   }
 
-  std::unordered_map<uint64_t, std::vector<FileEntry>> groups_by_full;
-  for (auto &fut : full_futures) {
-    auto [file, hash] = fut.get();
-    groups_by_full[hash].push_back(std::move(file));
+  std::optional<CacheTransaction> tx;
+  if (options.cache && !misses.empty()) {
+    tx.emplace(*options.cache);
   }
 
-  for (auto &[hash, files] : groups_by_full) {
+  for (size_t i = 0; i < full_futures.size(); ++i) {
+    auto [file, hash] = full_futures[i].get();
+    if (options.cache) {
+      options.cache->store(file.path,
+                           CacheEntry{file.size_bytes, misses[i].second, hash});
+    }
+    groups_by_full[{file.size_bytes, hash}].push_back(std::move(file));
+  }
+
+  if (tx) {
+    tx->commit();
+  }
+
+  for (auto &[key, files] : groups_by_full) {
     if (files.size() < 2) {
       continue;
     }
     DuplicateGroup group;
-    group.file_size = files[0].size_bytes;
+    group.file_size = key.first;
     group.files = std::move(files);
 
     result.total_duplicates_found += group.files.size();

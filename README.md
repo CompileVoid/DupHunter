@@ -15,6 +15,10 @@ CLI-first design, Qt-based GUI planned.
 - **Filtering** — `--min-size`, `--exclude` patterns, `--no-color`.
 - **Cross-platform** — builds and runs on Windows (MSVC / Clang), Linux (GCC/Clang), macOS.
 - **Modern C++** — C++23, `-Wall -Wextra -Wshadow -Wconversion -Werror`, GoogleTest, ASan/UBSan in CI.
+- **Incremental rescans via SQLite** — files are re-hashed only when size or mtime changed.
+  Measured on 4414 files / 1.11 GB: **47.9 s → 0.7 s (69× speedup)**, no full-file reads on warm runs.
+- **RAII database layer** — custom `db::Database` / `db::Statement` wrappers (move-only, exception-safe),
+  plus a `CacheTransaction` scope guard for atomic batch writes.
 
 ## 📊 Status
 
@@ -23,7 +27,7 @@ CLI-first design, Qt-based GUI planned.
 - [x] **M2** — Thread pool + parallel scanning with `std::stop_token` cancellation
 - [x] **M3** — Deduplication pipeline (size → partial hash → full hash)
 - [x] **M3.5** — CLI polish: colored output, size filters, human-readable sizes
-- [ ] **M4** — SQLite cache for incremental rescans
+- [x] **M4** — SQLite cache for incremental rescans
 - [ ] **M5** — Qt GUI
 
 ## 🚀 Build
@@ -58,6 +62,7 @@ duphunter <path> [options]
 | `--exclude <patterns>` | Comma-separated list of substrings to exclude from results (e.g. `--exclude .git,cmake-build-debug,vcpkg_installed`) |
 | `--no-color` | Disable ANSI colored output |
 | `-h, --help` | Show help message |
+| `--cache <path>` | Enable SQLite hash cache for incremental rescans (e.g. `--cache dh_cache.db`) |
 
 ### Examples
 
@@ -70,7 +75,7 @@ duphunter /home/user/Photos
 Find only duplicates larger than 1 MB, excluding build and VCS directories:
 
 ```bash
-duphunter С:\Projects --min-size 1MB --exclude .git,cmake-build-debug,vcpkg_installed
+duphunter C:\Projects --min-size 1MB --exclude .git,cmake-build-debug,vcpkg_installed
 ```
 
 ### Sample output
@@ -96,9 +101,23 @@ Total files scanned: 14382
 Duplicate groups:    47
 Total duplicates:    312
 Potential savings:   2.14 GB
+Cache hits: 312 / misses: 0
 
 Time elapsed: 924 ms
 ```
+
+## ⚡ Performance
+
+Measured on a real dataset: 4414 files, 1.11 GB, 263 duplicate groups.
+
+| Run | Cache hits / misses | Time |
+| --- | --- | --- |
+| Cold cache | 0 / 1902 | 47 876 ms |
+| Warm cache | 1902 / 0 | **697 ms** |
+
+**68.7× speedup.** On warm runs the expensive full-file hashing is skipped entirely — hashes come
+from SQLite, validated by `(size, mtime)`. Directory traversal and 4 KB partial hashing still run.
+Results are byte-identical between cold and warm runs.
 
 ## 🏗️ Architecture
 
@@ -127,7 +146,6 @@ Time elapsed: 924 ms
 
 ## 🛣️ Roadmap
 
-- [ ] **M4** — Incremental scans via SQLite (track mtime + size, skip unchanged files)
 - [ ] **M5** — Qt 6 GUI with tree view, progress bar, deletion actions
 - [ ] xxHash3 integration for ~10× faster hashing on large files
 - [ ] Interactive deletion / symlink / hardlink creation

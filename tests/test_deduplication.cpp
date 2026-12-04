@@ -137,3 +137,62 @@ TEST(DeduplicationTest, ParallelHashingMatchesSequential) {
 
   fs::remove_all(test_dir);
 }
+
+TEST(DeduplicationTest, CacheHitSkipsRehash) {
+    fs::path dir = fs::temp_directory_path() / "dh_cache_hit";
+    fs::remove_all(dir); fs::create_directories(dir);
+    for (int i = 0; i < 10; ++i) {
+        std::string c = "group_content_" + std::to_string(i);
+        create_file(dir / ("a" + std::to_string(i) + ".txt"), c);
+        create_file(dir / ("b" + std::to_string(i) + ".txt"), c);
+    }
+    duphunter::ScanOptions so; so.root_path = dir;
+    auto scan = duphunter::scan_directory(so);
+
+    duphunter::FileCache cache(":memory:");
+    duphunter::DeduplicationOptions opts; opts.cache = &cache;
+
+    auto r1 = duphunter::find_duplicates(scan, opts);
+    EXPECT_EQ(r1.cache_hits, 0u);
+    EXPECT_GT(r1.cache_misses, 0u);
+
+    auto r2 = duphunter::find_duplicates(scan, opts);
+    EXPECT_EQ(r2.cache_misses, 0u);
+    EXPECT_EQ(r2.cache_hits, r1.cache_misses);
+    EXPECT_EQ(r1.groups.size(), r2.groups.size());
+    EXPECT_EQ(r1.total_potential_savings, r2.total_potential_savings);
+
+    fs::remove_all(dir);
+}
+
+TEST(DeduplicationTest, CacheInvalidatedOnFileChange) {
+  fs::path dir = fs::temp_directory_path() / "dh_cache_inval";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+
+  const std::string prefix(4096, 'X');
+  create_file(dir / "a.txt", prefix + "TAIL");
+  create_file(dir / "b.txt", prefix + "TAIL");
+
+  duphunter::ScanOptions so;
+  so.root_path = dir;
+  duphunter::FileCache cache(":memory:");
+  duphunter::DeduplicationOptions opts;
+  opts.cache = &cache;
+
+  auto r1 = duphunter::find_duplicates(duphunter::scan_directory(so), opts);
+  EXPECT_EQ(r1.groups.size(), 1u);
+  EXPECT_EQ(r1.cache_misses, 2u);
+  EXPECT_EQ(r1.cache_hits, 0u);
+
+  create_file(dir / "b.txt", prefix + "DIFF");
+  fs::last_write_time(dir / "b.txt",
+                      fs::last_write_time(dir / "b.txt") + std::chrono::hours(1));
+
+  auto r2 = duphunter::find_duplicates(duphunter::scan_directory(so), opts);
+  EXPECT_EQ(r2.cache_hits, 1u);
+  EXPECT_EQ(r2.cache_misses, 1u);
+  EXPECT_EQ(r2.groups.size(), 0u);
+
+  fs::remove_all(dir);
+}

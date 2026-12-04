@@ -9,9 +9,10 @@ namespace duphunter {
 
 struct CliOptions {
   std::filesystem::path root_path;
-  uintmax_t min_size_bytes = 0;
+  std::uintmax_t min_size_bytes = 0;
   std::vector<std::string> exclude_patterns;
   bool no_color = false;
+  std::filesystem::path cache_path;
 };
 
 bool parse_cli(int argc, char* argv[], CliOptions& options);
