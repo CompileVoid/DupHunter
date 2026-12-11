@@ -160,6 +160,7 @@ cmake --build --preset dev --target duphunter_gui
 
 # Запуск
 ./build/dev/duphunter_gui
+```
 
 ## 🛣️ Roadmap
 
