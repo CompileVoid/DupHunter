@@ -144,6 +144,23 @@ Results are byte-identical between cold and warm runs.
                 DuplicateGroup list
 ```
 
+## 🖥️ GUI
+
+Помимо CLI, доступен графический интерфейс на Qt6:
+
+- Сканирование директорий с отображением прогресса
+- Интерактивная таблица дубликатов с группировкой
+- Возможность отмены операции в любой момент
+- Кэширование результатов между запусками
+
+```bash
+# Сборка GUI
+cmake --preset dev -DDUPHUNTER_ENABLE_GUI=ON
+cmake --build --preset dev --target duphunter_gui
+
+# Запуск
+./build/dev/duphunter_gui
+
 ## 🛣️ Roadmap
 
 - [ ] **M5** — Qt 6 GUI with tree view, progress bar, deletion actions
