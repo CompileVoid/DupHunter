@@ -28,7 +28,7 @@ CLI-first design, Qt-based GUI planned.
 - [x] **M3** — Deduplication pipeline (size → partial hash → full hash)
 - [x] **M3.5** — CLI polish: colored output, size filters, human-readable sizes
 - [x] **M4** — SQLite cache for incremental rescans
-- [ ] **M5** — Qt GUI
+- [x] **M5** — Qt GUI
 
 ## 🚀 Build
 
@@ -164,6 +164,5 @@ cmake --build --preset dev --target duphunter_gui
 
 ## 🛣️ Roadmap
 
-- [ ] **M5** — Qt 6 GUI with tree view, progress bar, deletion actions
 - [ ] xxHash3 integration for ~10× faster hashing on large files
 - [ ] Interactive deletion / symlink / hardlink creation
