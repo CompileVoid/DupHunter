@@ -15,11 +15,11 @@ struct CliOptions {
   std::filesystem::path cache_path;
 };
 
-bool parse_cli(int argc, char* argv[], CliOptions& options);
+bool parse_cli(int argc, char *argv[], CliOptions &options);
 
 std::string format_size(uintmax_t bytes);
 
-uintmax_t parse_size_string(const std::string& str);
+uintmax_t parse_size_string(const std::string &str);
 
 namespace color {
 void set_enabled(bool enabled);
@@ -30,6 +30,6 @@ std::string green();
 std::string yellow();
 std::string cyan();
 std::string bold();
-}
+} // namespace color
 
-}  // namespace duphunter
+} // namespace duphunter

@@ -1,14 +1,14 @@
-#include "duphunter/file_cache.h"
 #include "scan_worker.h"
+#include "duphunter/file_cache.h"
 
 #include <filesystem>
 #include <optional>
 
 namespace duphunter {
 
-ScanWorker::ScanWorker(QObject* parent) : QObject(parent) {}
+ScanWorker::ScanWorker(QObject *parent) : QObject(parent) {}
 
-void ScanWorker::startScan(const QString& rootPath, const QString& cachePath) {
+void ScanWorker::startScan(const QString &rootPath, const QString &cachePath) {
   cancel_requested_ = false;
 
   try {
@@ -35,9 +35,9 @@ void ScanWorker::startScan(const QString& rootPath, const QString& cachePath) {
       try {
         cache.emplace(std::filesystem::path(cachePath.toStdWString()));
         dedup_opts.cache = &*cache;
-      } catch (const std::exception& e) {
-        emit statusChanged(
-            QString("Cache error: %1. Continuing without cache.").arg(e.what()));
+      } catch (const std::exception &e) {
+        emit statusChanged(QString("Cache error: %1. Continuing without cache.")
+                               .arg(e.what()));
       }
     }
 
@@ -48,17 +48,15 @@ void ScanWorker::startScan(const QString& rootPath, const QString& cachePath) {
       return;
     }
 
-    emit statusChanged(QString("Found %1 duplicate groups")
-                           .arg(result.groups.size()));
+    emit statusChanged(
+        QString("Found %1 duplicate groups").arg(result.groups.size()));
     emit scanFinished(result);
 
-  } catch (const std::exception& e) {
+  } catch (const std::exception &e) {
     emit errorOccurred(QString::fromStdString(e.what()));
   }
 }
 
-void ScanWorker::requestCancel() {
-  cancel_requested_ = true;
-}
+void ScanWorker::requestCancel() { cancel_requested_ = true; }
 
 } // namespace duphunter

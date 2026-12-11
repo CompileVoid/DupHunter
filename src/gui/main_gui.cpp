@@ -2,11 +2,11 @@
 
 #include <QApplication>
 
-int main(int argc, char* argv[]) {
-    QApplication app(argc, argv);
+int main(int argc, char *argv[]) {
+  QApplication app(argc, argv);
 
-    duphunter::MainWindow window;
-    window.show();
+  duphunter::MainWindow window;
+  window.show();
 
-    return app.exec();
+  return app.exec();
 }

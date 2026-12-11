@@ -132,37 +132,42 @@ TEST(DeduplicationTest, ParallelHashingMatchesSequential) {
   auto par_result = duphunter::find_duplicates(scan_result, par_opts);
 
   EXPECT_EQ(seq_result.groups.size(), par_result.groups.size());
-  EXPECT_EQ(seq_result.total_duplicates_found, par_result.total_duplicates_found);
-  EXPECT_EQ(seq_result.total_potential_savings, par_result.total_potential_savings);
+  EXPECT_EQ(seq_result.total_duplicates_found,
+            par_result.total_duplicates_found);
+  EXPECT_EQ(seq_result.total_potential_savings,
+            par_result.total_potential_savings);
 
   fs::remove_all(test_dir);
 }
 
 TEST(DeduplicationTest, CacheHitSkipsRehash) {
-    fs::path dir = fs::temp_directory_path() / "dh_cache_hit";
-    fs::remove_all(dir); fs::create_directories(dir);
-    for (int i = 0; i < 10; ++i) {
-        std::string c = "group_content_" + std::to_string(i);
-        create_file(dir / ("a" + std::to_string(i) + ".txt"), c);
-        create_file(dir / ("b" + std::to_string(i) + ".txt"), c);
-    }
-    duphunter::ScanOptions so; so.root_path = dir;
-    auto scan = duphunter::scan_directory(so);
+  fs::path dir = fs::temp_directory_path() / "dh_cache_hit";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  for (int i = 0; i < 10; ++i) {
+    std::string c = "group_content_" + std::to_string(i);
+    create_file(dir / ("a" + std::to_string(i) + ".txt"), c);
+    create_file(dir / ("b" + std::to_string(i) + ".txt"), c);
+  }
+  duphunter::ScanOptions so;
+  so.root_path = dir;
+  auto scan = duphunter::scan_directory(so);
 
-    duphunter::FileCache cache(":memory:");
-    duphunter::DeduplicationOptions opts; opts.cache = &cache;
+  duphunter::FileCache cache(":memory:");
+  duphunter::DeduplicationOptions opts;
+  opts.cache = &cache;
 
-    auto r1 = duphunter::find_duplicates(scan, opts);
-    EXPECT_EQ(r1.cache_hits, 0u);
-    EXPECT_GT(r1.cache_misses, 0u);
+  auto r1 = duphunter::find_duplicates(scan, opts);
+  EXPECT_EQ(r1.cache_hits, 0u);
+  EXPECT_GT(r1.cache_misses, 0u);
 
-    auto r2 = duphunter::find_duplicates(scan, opts);
-    EXPECT_EQ(r2.cache_misses, 0u);
-    EXPECT_EQ(r2.cache_hits, r1.cache_misses);
-    EXPECT_EQ(r1.groups.size(), r2.groups.size());
-    EXPECT_EQ(r1.total_potential_savings, r2.total_potential_savings);
+  auto r2 = duphunter::find_duplicates(scan, opts);
+  EXPECT_EQ(r2.cache_misses, 0u);
+  EXPECT_EQ(r2.cache_hits, r1.cache_misses);
+  EXPECT_EQ(r1.groups.size(), r2.groups.size());
+  EXPECT_EQ(r1.total_potential_savings, r2.total_potential_savings);
 
-    fs::remove_all(dir);
+  fs::remove_all(dir);
 }
 
 TEST(DeduplicationTest, CacheInvalidatedOnFileChange) {
@@ -186,13 +191,49 @@ TEST(DeduplicationTest, CacheInvalidatedOnFileChange) {
   EXPECT_EQ(r1.cache_hits, 0u);
 
   create_file(dir / "b.txt", prefix + "DIFF");
-  fs::last_write_time(dir / "b.txt",
-                      fs::last_write_time(dir / "b.txt") + std::chrono::hours(1));
+  fs::last_write_time(dir / "b.txt", fs::last_write_time(dir / "b.txt") +
+                                         std::chrono::hours(1));
 
   auto r2 = duphunter::find_duplicates(duphunter::scan_directory(so), opts);
   EXPECT_EQ(r2.cache_hits, 1u);
   EXPECT_EQ(r2.cache_misses, 1u);
   EXPECT_EQ(r2.groups.size(), 0u);
 
+  fs::remove_all(dir);
+}
+
+TEST(DeduplicationTest, UnreadableFilesDoNotFormFalseGroup) {
+  const fs::path dir = fs::temp_directory_path() / "dh_ghost";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+
+  duphunter::ScanResult sr;
+  sr.files = {duphunter::FileEntry{dir / "ghost_a.bin", 4096},
+              duphunter::FileEntry{dir / "ghost_b.bin", 4096}};
+
+  duphunter::DeduplicationOptions opts;
+  const auto r = duphunter::find_duplicates(sr, opts);
+
+  EXPECT_EQ(r.groups.size(), 0u);
+  fs::remove_all(dir);
+}
+
+TEST(DeduplicationTest, UnreadableFileDoesNotSpoilRealGroup) {
+  const fs::path dir = fs::temp_directory_path() / "dh_ghost2";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  create_file(dir / "a.txt", "same");
+  create_file(dir / "b.txt", "same");
+
+  duphunter::ScanResult sr;
+  sr.files = {duphunter::FileEntry{dir / "a.txt", 4},
+              duphunter::FileEntry{dir / "b.txt", 4},
+              duphunter::FileEntry{dir / "vanished.txt", 4}};
+
+  duphunter::DeduplicationOptions opts;
+  const auto r = duphunter::find_duplicates(sr, opts);
+
+  ASSERT_EQ(r.groups.size(), 1u);
+  EXPECT_EQ(r.groups[0].files.size(), 2u);
   fs::remove_all(dir);
 }

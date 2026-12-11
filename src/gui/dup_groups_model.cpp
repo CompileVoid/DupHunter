@@ -1,9 +1,9 @@
 #include "dup_groups_model.h"
 #include "duphunter/cli.h"
+#include <QBrush>
+#include <QColor>
 #include <QString>
 #include <QVariant>
-#include <QColor>
-#include <QBrush>
 
 namespace duphunter {
 
@@ -29,23 +29,28 @@ int DupGroupsModel::columnCount(const QModelIndex &parent) const {
   return static_cast<int>(Column::Count);
 }
 
-QVariant DupGroupsModel::data(const QModelIndex& index, int role) const {
-  if (!index.isValid() ||
-      index.row() < 0 || index.row() >= static_cast<int>(rows_.size()) ||
-      index.column() < 0 || index.column() >= static_cast<int>(Column::Count)) {
+QVariant DupGroupsModel::data(const QModelIndex &index, int role) const {
+  if (!index.isValid() || index.row() < 0 ||
+      index.row() >= static_cast<int>(rows_.size()) || index.column() < 0 ||
+      index.column() >= static_cast<int>(Column::Count)) {
     return {};
-      }
+  }
 
-  const auto& row = rows_[static_cast<std::size_t>(index.row())];
+  const auto &row = rows_[static_cast<std::size_t>(index.row())];
   const auto col = static_cast<Column>(index.column());
 
   if (role == Qt::DisplayRole) {
     switch (col) {
-    case Column::Group: return row.group;
-    case Column::Role:  return row.is_keep ? QStringLiteral("KEEP") : QStringLiteral("DUP");
-    case Column::Path:  return toQString(row.path);
-    case Column::Size:  return QString::fromStdString(format_size(row.size_bytes));
-    case Column::Count: return {};
+    case Column::Group:
+      return row.group;
+    case Column::Role:
+      return row.is_keep ? QStringLiteral("KEEP") : QStringLiteral("DUP");
+    case Column::Path:
+      return toQString(row.path);
+    case Column::Size:
+      return QString::fromStdString(format_size(row.size_bytes));
+    case Column::Count:
+      return {};
     }
   }
 
@@ -57,8 +62,10 @@ QVariant DupGroupsModel::data(const QModelIndex& index, int role) const {
   }
 
   if (role == Qt::TextAlignmentRole) {
-    if (col == Column::Group) return int(Qt::AlignCenter);
-    if (col == Column::Size)  return int(Qt::AlignRight | Qt::AlignVCenter);
+    if (col == Column::Group)
+      return int(Qt::AlignCenter);
+    if (col == Column::Size)
+      return int(Qt::AlignRight | Qt::AlignVCenter);
     return {};
   }
 

@@ -14,10 +14,11 @@ struct CacheEntry {
   std::uint64_t hash;
 };
 
-inline std::int64_t file_mtime(const std::filesystem::path& p) noexcept {
+inline std::int64_t file_mtime(const std::filesystem::path &p) noexcept {
   std::error_code ec;
   auto t = std::filesystem::last_write_time(p, ec);
-  if (ec) return 0;
+  if (ec)
+    return 0;
   return static_cast<std::int64_t>(t.time_since_epoch().count());
 }
 
@@ -42,12 +43,15 @@ private:
 
 class CacheTransaction {
 public:
-  explicit CacheTransaction(FileCache& cache) : cache_(cache) {
+  explicit CacheTransaction(FileCache &cache) : cache_(cache) {
     cache_.begin_transaction();
   }
   ~CacheTransaction() {
     if (!committed_) {
-      try { cache_.rollback(); } catch (...) {}  // из dtor не бросаем
+      try {
+        cache_.rollback();
+      } catch (...) {
+      } // из dtor не бросаем
     }
   }
   void commit() {
@@ -55,11 +59,11 @@ public:
     committed_ = true;
   }
 
-  CacheTransaction(const CacheTransaction&) = delete;
-  CacheTransaction& operator=(const CacheTransaction&) = delete;
+  CacheTransaction(const CacheTransaction &) = delete;
+  CacheTransaction &operator=(const CacheTransaction &) = delete;
 
 private:
-  FileCache& cache_;
+  FileCache &cache_;
   bool committed_ = false;
 };
 

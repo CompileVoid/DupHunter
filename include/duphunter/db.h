@@ -20,7 +20,7 @@ private:
 
 class Database {
 public:
-  explicit Database(const std::string& path);
+  explicit Database(const std::string &path);
   ~Database();
 
   Database(const Database&) = delete;

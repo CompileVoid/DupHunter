@@ -1,4 +1,6 @@
 #include "duphunter/deduplication.h"
+
+#include "duphunter/cli.h"
 #include "duphunter/thread_pool.h"
 
 #include <algorithm>
@@ -15,12 +17,12 @@
 
 namespace {
 
-uint64_t
+std::optional<uint64_t>
 compute_file_hash(const std::filesystem::path &path,
                   size_t max_bytes = std::numeric_limits<size_t>::max()) {
   std::ifstream file(path, std::ios::binary);
   if (!file.is_open()) {
-    return 0;
+    return std::nullopt;
   }
 
   constexpr size_t buffer_size = 64 * 1024;
@@ -56,16 +58,16 @@ compute_file_hash(const std::filesystem::path &path,
   return hash;
 }
 
-uint64_t compute_partial_hash(const std::filesystem::path &path,
-                              size_t max_bytes) {
+std::optional<uint64_t> compute_partial_hash(const std::filesystem::path &path,
+                                             size_t max_bytes) {
   return compute_file_hash(path, max_bytes);
 }
 
-uint64_t compute_full_hash(const std::filesystem::path &path) {
+std::optional<uint64_t> compute_full_hash(const std::filesystem::path &path) {
   return compute_file_hash(path, std::numeric_limits<size_t>::max());
 }
 
-using HashResult = std::pair<duphunter::FileEntry, uint64_t>;
+using HashResult = std::pair<duphunter::FileEntry, std::optional<uint64_t>>;
 
 } // namespace
 
@@ -98,8 +100,7 @@ DeduplicationResult find_duplicates(const ScanResult &scan_result,
     for (const auto &file : size_group) {
       partial_futures.push_back(pool.submit(
           [file, partial_size = options.partial_hash_size]() -> HashResult {
-            uint64_t hash = compute_partial_hash(file.path, partial_size);
-            return {file, hash};
+            return {file, compute_partial_hash(file.path, partial_size)};
           }));
     }
   }
@@ -107,7 +108,10 @@ DeduplicationResult find_duplicates(const ScanResult &scan_result,
   std::unordered_map<uint64_t, std::vector<FileEntry>> groups_by_partial;
   for (auto &fut : partial_futures) {
     auto [file, hash] = fut.get();
-    groups_by_partial[hash].push_back(std::move(file));
+    if (!hash) {
+      continue;
+    }
+    groups_by_partial[*hash].push_back(std::move(file));
   }
 
   std::vector<std::vector<FileEntry>> partial_hash_candidates;
@@ -157,11 +161,14 @@ DeduplicationResult find_duplicates(const ScanResult &scan_result,
 
   for (size_t i = 0; i < full_futures.size(); ++i) {
     auto [file, hash] = full_futures[i].get();
-    if (options.cache) {
-      options.cache->store(file.path,
-                           CacheEntry{file.size_bytes, misses[i].second, hash});
+    if (!hash) {
+      continue;
     }
-    groups_by_full[{file.size_bytes, hash}].push_back(std::move(file));
+    if (options.cache) {
+      options.cache->store(
+          file.path, CacheEntry{file.size_bytes, misses[i].second, *hash});
+    }
+    groups_by_full[{file.size_bytes, *hash}].push_back(std::move(file));
   }
 
   if (tx) {

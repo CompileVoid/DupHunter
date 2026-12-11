@@ -1,9 +1,9 @@
 #include "duphunter/cli.h"
 
+#include <cctype>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
-#include <cctype>
 
 namespace {
 
@@ -22,16 +22,17 @@ std::vector<std::string> split_string(const std::string &str, char delimiter) {
 }
 
 void print_usage() {
-  std::cerr << "Usage: duphunter <path> [options]\n"
-            << "\n"
-            << "Options:\n"
-            << "  --min-size <size>    Skip files smaller than size (e.g., "
-               "1KB, 1MB, 1024)\n"
-            << "  --exclude <patterns> Skip paths containing patterns "
-               "(comma-separated)\n"
-            << "  --no-color           Disable colored output\n"
-            << "  -h, --help           Show this help message\n"
-            << "  --cache <path>       Use SQLite cache for incremental rescans\n";
+  std::cerr
+      << "Usage: duphunter <path> [options]\n"
+      << "\n"
+      << "Options:\n"
+      << "  --min-size <size>    Skip files smaller than size (e.g., "
+         "1KB, 1MB, 1024)\n"
+      << "  --exclude <patterns> Skip paths containing patterns "
+         "(comma-separated)\n"
+      << "  --no-color           Disable colored output\n"
+      << "  -h, --help           Show this help message\n"
+      << "  --cache <path>       Use SQLite cache for incremental rescans\n";
 }
 
 } // namespace

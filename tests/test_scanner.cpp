@@ -1,8 +1,8 @@
 #include "duphunter/scanner.h"
 #include <filesystem>
 #include <fstream>
-#include <thread>
 #include <gtest/gtest.h>
+#include <thread>
 
 namespace fs = std::filesystem;
 

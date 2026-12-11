@@ -1,9 +1,9 @@
 #include "duphunter/scanner.h"
 #include "duphunter/thread_pool.h"
 #include <filesystem>
+#include <future>
 #include <variant>
 #include <vector>
-#include <future>
 
 namespace duphunter {
 ScanResult scan_directory(const ScanOptions &options) {
