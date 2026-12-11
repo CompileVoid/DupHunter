@@ -19,6 +19,7 @@ jobs:
         run: >
           cmake -S . -B build
           -DCMAKE_BUILD_TYPE=Release
+          -DDUPHUNTER_ENABLE_GUI=OFF
           -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
       - name: Build
         run: cmake --build build --config Release
@@ -35,6 +36,7 @@ jobs:
           cmake -S . -B build
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DDUPHUNTER_ENABLE_SANITIZERS=ON
+          -DDUPHUNTER_ENABLE_GUI=OFF
           -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
       - name: Build
         run: cmake --build build
