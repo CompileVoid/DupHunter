@@ -1,13 +1,14 @@
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
-#include <string>
 #include <optional>
+#include <string>
 #include <vector>
-#include <cstdint>
 
 #include "duphunter/cli.h"
 #include "duphunter/deduplication.h"
+#include "duphunter/path_utf8.h"
 #include "duphunter/scanner.h"
 
 #include <thread>
@@ -16,6 +17,7 @@
 #include <windows.h>
 
 void enable_ansi_colors() {
+  SetConsoleOutputCP(CP_UTF8);
   HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
   if (hOut == INVALID_HANDLE_VALUE) {
     return;
@@ -49,15 +51,15 @@ int main(int argc, char *argv[]) {
     if (!std::filesystem::exists(cli_opts.root_path, ec)) {
       std::cerr << duphunter::color::red()
                 << "Error: " << duphunter::color::reset()
-                << "path does not exist: " << cli_opts.root_path.string()
-                << "\n";
+                << "path does not exist: "
+                << duphunter::to_utf8(cli_opts.root_path) << "\n";
       return 1;
     }
 
     std::cout << duphunter::color::cyan() << "Scanning "
               << duphunter::color::reset() << duphunter::color::bold()
-              << cli_opts.root_path.string() << duphunter::color::reset()
-              << "...\n";
+              << duphunter::to_utf8(cli_opts.root_path)
+              << duphunter::color::reset() << "...\n";
 
     duphunter::ScanOptions scan_opts;
     scan_opts.root_path = cli_opts.root_path;
@@ -73,7 +75,7 @@ int main(int argc, char *argv[]) {
         }
 
         bool excluded = false;
-        std::string path_str = file.path.string();
+        std::string path_str = duphunter::to_utf8(file.path);
         for (const auto &pattern : cli_opts.exclude_patterns) {
           if (path_str.find(pattern) != std::string::npos) {
             excluded = true;
@@ -149,7 +151,7 @@ int main(int argc, char *argv[]) {
           std::cout << duphunter::color::red() << "  [DUP]  "
                     << duphunter::color::reset();
         }
-        std::cout << file.path.string() << "\n";
+        std::cout << duphunter::to_utf8(file.path) << "\n";
       }
       std::cout << "\n";
     }

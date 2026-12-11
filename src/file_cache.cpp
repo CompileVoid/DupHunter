@@ -1,10 +1,11 @@
 #include "duphunter/file_cache.h"
 #include "duphunter/db.h"
+#include "duphunter/path_utf8.h"
 
 namespace duphunter {
 namespace {
 db::Database open_and_init(const std::filesystem::path &db_path) {
-  db::Database db(db_path.string());
+  db::Database db(to_utf8(db_path));
   db.exec(R"(
         CREATE TABLE IF NOT EXISTS file_cache (
             path  TEXT PRIMARY KEY,
@@ -27,9 +28,7 @@ FileCache::FileCache(const std::filesystem::path &db_path)
 
 std::optional<CacheEntry> FileCache::lookup(const std::filesystem::path &path) {
   lookup_stmt_.reset();
-  auto u8 = path.u8string();
-  std::string utf8_path(u8.begin(), u8.end());
-  lookup_stmt_.bind_text(1, utf8_path);
+  lookup_stmt_.bind_text(1, to_utf8(path));
   if (!lookup_stmt_.step()) {
     return std::nullopt;
   }
@@ -41,7 +40,7 @@ std::optional<CacheEntry> FileCache::lookup(const std::filesystem::path &path) {
 void FileCache::store(const std::filesystem::path &path,
                       const CacheEntry &entry) {
   upsert_stmt_.reset();
-  upsert_stmt_.bind_text(1, path.string());
+  upsert_stmt_.bind_text(1, to_utf8(path));
   upsert_stmt_.bind_int64(2, static_cast<std::int64_t>(entry.size_bytes));
   upsert_stmt_.bind_int64(3, entry.mtime);
   upsert_stmt_.bind_int64(4, static_cast<std::int64_t>(entry.hash));

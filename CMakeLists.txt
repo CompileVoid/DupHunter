@@ -12,23 +12,23 @@ option(DUPHUNTER_ENABLE_GUI "Build Qt6-based GUI" ON)
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 
 add_library(dh_warnings INTERFACE)
-if(MSVC)
+if (MSVC)
     target_compile_options(dh_warnings INTERFACE /W4 /permissive- /WX)
-else()
+else ()
     target_compile_options(dh_warnings INTERFACE
             -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
-endif()
+endif ()
 
 add_library(dh_sanitizers INTERFACE)
-if(DUPHUNTER_ENABLE_SANITIZERS)
-    if(MSVC)
+if (DUPHUNTER_ENABLE_SANITIZERS)
+    if (MSVC)
         target_compile_options(dh_sanitizers INTERFACE /fsanitize=address)
-    else()
+    else ()
         target_compile_options(dh_sanitizers INTERFACE
                 -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(dh_sanitizers INTERFACE -fsanitize=address,undefined)
-    endif()
-endif()
+    endif ()
+endif ()
 
 add_library(duphunter_core
         src/core.cpp
@@ -37,7 +37,8 @@ add_library(duphunter_core
         src/deduplication.cpp
         src/cli.cpp
         src/db.cpp
-        src/file_cache.cpp)
+        src/file_cache.cpp
+        src/path_utf8.cpp)
 target_link_libraries(duphunter_core PUBLIC unofficial::sqlite3::sqlite3)
 target_include_directories(duphunter_core PUBLIC include)
 target_link_libraries(duphunter_core PUBLIC dh_sanitizers PRIVATE dh_warnings)
@@ -45,20 +46,21 @@ target_link_libraries(duphunter_core PUBLIC dh_sanitizers PRIVATE dh_warnings)
 add_executable(duphunter src/main.cpp)
 target_link_libraries(duphunter PRIVATE duphunter_core dh_warnings)
 
-if(BUILD_TESTING)
+if (BUILD_TESTING)
     find_package(GTest CONFIG REQUIRED)
     add_executable(duphunter_tests
             tests/test_smoke.cpp
             tests/test_scanner.cpp
             tests/test_deduplication.cpp
             tests/test_cli.cpp
-            tests/test_file_cache.cpp)
+            tests/test_file_cache.cpp
+            tests/test_path_utf8.cpp)
     target_link_libraries(duphunter_tests PRIVATE duphunter_core dh_warnings GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(duphunter_tests)
-endif()
+endif ()
 
-if(DUPHUNTER_ENABLE_GUI)
+if (DUPHUNTER_ENABLE_GUI)
     set(CMAKE_AUTOMOC ON)
     find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
 
@@ -72,7 +74,7 @@ if(DUPHUNTER_ENABLE_GUI)
             src/gui/dup_groups_model.h)
     target_link_libraries(duphunter_gui PRIVATE duphunter_core Qt6::Widgets)
 
-    if(BUILD_TESTING)
+    if (BUILD_TESTING)
         qt_add_executable(gui_tests
                 tests/gui/test_dup_groups_model.cpp
                 src/gui/dup_groups_model.cpp
@@ -80,5 +82,5 @@ if(DUPHUNTER_ENABLE_GUI)
         target_include_directories(gui_tests PRIVATE src/gui)   # ← тест видит заголовок
         target_link_libraries(gui_tests PRIVATE duphunter_core Qt6::Gui Qt6::Test)
         add_test(NAME gui_tests COMMAND gui_tests)
-    endif()
-endif()
+    endif ()
+endif ()
