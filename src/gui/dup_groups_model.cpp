@@ -111,7 +111,7 @@ void DupGroupsModel::setResult(const DeduplicationResult &result) {
   endResetModel();
 }
 
-const DuplicateRow& DupGroupsModel::rowAt(int row) const {
+const DuplicateRow &DupGroupsModel::rowAt(int row) const {
   return rows_.at(static_cast<std::size_t>(row));
 }
 } // namespace duphunter

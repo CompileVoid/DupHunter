@@ -18,7 +18,7 @@ public:
 public slots:
   void startScan(const QString &rootPath, const QString &cachePath = {});
   void requestCancel();
-  void deleteFiles(const QStringList& paths);
+  void deleteFiles(const QStringList &paths);
 
 signals:
   void scanStarted();

@@ -45,7 +45,7 @@ private:
   QPushButton *browse_btn_ = nullptr;
   QPushButton *start_btn_ = nullptr;
   QPushButton *cancel_btn_ = nullptr;
-  QPushButton* delete_btn_ = nullptr;
+  QPushButton *delete_btn_ = nullptr;
   QProgressBar *progress_bar_ = nullptr;
   QLabel *status_label_ = nullptr;
   QTableView *table_view_ = nullptr;

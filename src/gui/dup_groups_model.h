@@ -35,7 +35,7 @@ public:
                 int role = Qt::DisplayRole) const override;
   QVariant headerData(int section, Qt::Orientation orientation,
                       int role = Qt::DisplayRole) const override;
-  const DuplicateRow& rowAt(int row) const;
+  const DuplicateRow &rowAt(int row) const;
 
 private:
   std::vector<DuplicateRow> rows_;

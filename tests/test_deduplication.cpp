@@ -237,3 +237,56 @@ TEST(DeduplicationTest, UnreadableFileDoesNotSpoilRealGroup) {
   EXPECT_EQ(r.groups[0].files.size(), 2u);
   fs::remove_all(dir);
 }
+
+TEST(DeduplicationTest, WarmCacheSkipsFileReads) {
+  fs::path dir = fs::temp_directory_path() / "dh_warm";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  create_file(dir / "a.txt", "0123456789");
+  create_file(dir / "b.txt", "0123456789");
+
+  duphunter::FileCache cache(":memory:");
+  const std::int64_t mtime = duphunter::file_mtime(dir / "a.txt");
+  cache.store(dir / "a.txt", {10, mtime, 0xAAAA, 0xBBBB});
+  cache.store(dir / "b.txt", {10, mtime, 0xAAAA, 0xCCCC});
+
+  duphunter::ScanResult sr;
+  sr.files = {{dir / "a.txt", 10}, {dir / "b.txt", 10}};
+
+  duphunter::DeduplicationOptions opts;
+  opts.cache = &cache;
+
+  const auto r = duphunter::find_duplicates(sr, opts);
+
+  EXPECT_EQ(r.cache_hits, 2);
+  EXPECT_EQ(r.cache_misses, 0);
+  EXPECT_EQ(r.groups.size(), 1);
+
+  fs::remove_all(dir);
+}
+
+TEST(DeduplicationTest, WarmCacheMatchesColdResults) {
+  fs::path dir = fs::temp_directory_path() / "dh_warm_eq";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  create_file(dir / "d1.txt", "AAAA");
+  create_file(dir / "d2.txt", "AAAA");
+  create_file(dir / "u1.txt", "BBBB");
+  create_file(dir / "u2.txt", "CCCC");
+
+  duphunter::ScanOptions so;
+  so.root_path = dir;
+  auto scan = duphunter::scan_directory(so);
+  duphunter::FileCache cache(":memory:");
+  duphunter::DeduplicationOptions opts;
+  opts.cache = &cache;
+
+  const auto cold = duphunter::find_duplicates(scan, opts);
+  const auto warm = duphunter::find_duplicates(scan, opts);
+
+  EXPECT_EQ(cold.groups.size(), warm.groups.size());
+  EXPECT_EQ(cold.total_duplicates_found, warm.total_duplicates_found);
+  EXPECT_EQ(cold.total_potential_savings, warm.total_potential_savings);
+  EXPECT_EQ(warm.groups.size(), 1u);
+  fs::remove_all(dir);
+}

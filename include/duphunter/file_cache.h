@@ -9,9 +9,10 @@
 namespace duphunter {
 
 struct CacheEntry {
-  std::uintmax_t size_bytes;
-  std::int64_t mtime;
-  std::uint64_t hash;
+  std::uintmax_t size_bytes = 0;
+  std::int64_t mtime = 0;
+  std::uint64_t hash = 0;
+  std::uint64_t partial_hash = 0;
 };
 
 inline std::int64_t file_mtime(const std::filesystem::path &p) noexcept {
