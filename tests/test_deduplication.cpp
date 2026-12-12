@@ -247,7 +247,7 @@ TEST(DeduplicationTest, WarmCacheSkipsFileReads) {
 
   duphunter::FileCache cache(":memory:");
   const std::int64_t mtime_a = duphunter::file_mtime(dir / "a.txt");
-  const std::int64_t mtime_b = duphunter::file_mtime(dir / "b.txt");  // ← отдельный mtime
+  const std::int64_t mtime_b = duphunter::file_mtime(dir / "b.txt");
   cache.store(dir / "a.txt", {10, mtime_a, 0xAAAA, 0xBBBB});
   cache.store(dir / "b.txt", {10, mtime_b, 0xAAAA, 0xCCCC});
 
