@@ -2,23 +2,25 @@
 
 [![CI](https://github.com/CompileVoid/DupHunter/actions/workflows/ci.yml/badge.svg)](https://github.com/CompileVoid/DupHunter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/CompileVoid/DupHunter)](https://github.com/CompileVoid/DupHunter/releases)
 
-A fast, cross-platform disk usage analyzer and duplicate file finder written in modern C++23.
-CLI-first design, Qt-based GUI planned.
+A fast, cross-platform duplicate file finder and disk usage analyzer written in modern C++23.
+CLI **and** Qt 6 GUI, incremental SQLite cache, safe interactive deletion.
 
 ## ✨ Features
 
-- **Three-stage parallel deduplication pipeline** — size → partial hash (FNV-1a, 4 KB) → full hash. Hashing is parallelized via custom ThreadPool for maximum I/O and CPU utilization.
+- **Three-stage parallel deduplication pipeline** — size → partial hash (FNV-1a, 4 KB) → full hash, parallelized via a custom ThreadPool.
+- **Cache-first pipeline** — on warm runs **zero file bytes are read**: both partial and full hashes come from SQLite, validated by `(size, mtime)`. Only directory traversal and DB lookups run.
 - **Parallel filesystem scanner** — custom thread pool with `std::jthread` and C++20 `std::stop_token` for graceful cancellation.
+- **Correctness hardening** — unreadable files are excluded via `std::optional` hashes (no false "duplicate" groups); UTF-8 paths end-to-end on Windows (u8 cache keys, `CP_UTF8` console).
+- **Qt 6 GUI** — background worker thread (UI never freezes), cancellable scans, KEEP/DUP color-coded table, **delete selected duplicates with confirmation** and automatic rescan.
 - **Smart error handling** — skips inaccessible directories without aborting the whole scan.
 - **Rich CLI output** — colored output, human-readable sizes, per-group breakdown.
 - **Filtering** — `--min-size`, `--exclude` patterns, `--no-color`.
-- **Cross-platform** — builds and runs on Windows (MSVC / Clang), Linux (GCC/Clang), macOS.
-- **Modern C++** — C++23, `-Wall -Wextra -Wshadow -Wconversion -Werror`, GoogleTest, ASan/UBSan in CI.
-- **Incremental rescans via SQLite** — files are re-hashed only when size or mtime changed.
-  Measured on 4414 files / 1.11 GB: **47.9 s → 0.7 s (69× speedup)**, no full-file reads on warm runs.
-- **RAII database layer** — custom `db::Database` / `db::Statement` wrappers (move-only, exception-safe),
-  plus a `CacheTransaction` scope guard for atomic batch writes.
+- **Cross-platform** — Windows (MSVC / Clang), Linux (GCC/Clang), macOS.
+- **Modern C++** — C++23, `-Wall -Wextra -Wshadow -Wconversion -Werror`, GoogleTest + QTest, ASan/UBSan in CI.
+- **RAII database layer** — move-only, exception-safe `db::Database` / `db::Statement` wrappers plus a `CacheTransaction` scope guard for atomic batch writes.
+- **Portable Windows build** — `windeployqt`-packed `dist/` folder runs without Qt installed.
 
 ## 📊 Status
 
@@ -28,104 +30,98 @@ CLI-first design, Qt-based GUI planned.
 - [x] **M3** — Deduplication pipeline (size → partial hash → full hash)
 - [x] **M3.5** — CLI polish: colored output, size filters, human-readable sizes
 - [x] **M4** — SQLite cache for incremental rescans
-- [x] **M5** — Qt GUI
+- [x] **M5** — Qt 6 GUI: worker-thread scans, table model, deletion with confirmation
+- [x] **v0.5.0** — Hardened core (optional hashes, UTF-8), zero-read warm cache, portable dist
 
 ## 🚀 Build
 
-Requirements: CMake 3.24+, C++23 compiler, [vcpkg](https://vcpkg.io).
+Requirements: CMake 3.25+, a C++23 compiler, [vcpkg](https://vcpkg.io), and Qt 6 for the GUI.
+Presets read `VCPKG_ROOT` and `QT_ROOT` from the environment.
 
 ```bash
 cmake --preset dev
 cmake --build --preset dev
-ctest --preset dev          
+ctest --preset dev
 ```
 
-To run with sanitizers (Linux/macOS):
+With sanitizers (Linux/macOS):
 
 ```bash
-cmake --preset sanitize
-cmake --build --preset sanitize
-ctest --preset sanitize
+cmake --preset asan
+cmake --build --preset asan
+ctest --preset asan
 ```
 
-## 💻 Usage
+Headless / CI (no Qt installed):
+
+```bash
+cmake --preset dev -DDUPHUNTER_ENABLE_GUI=OFF
+```
+
+Release + portable Windows folder:
+
+```bash
+cmake --preset release
+cmake --build --preset release --target duphunter_gui
+# copy duphunter_gui.exe and sqlite3.dll into dist/, then:
+windeployqt --release --no-translations --compiler-runtime dist/duphunter_gui.exe
+```
+
+## 💻 Usage (CLI)
 
 ```bash
 duphunter <path> [options]
 ```
 
-### Options
-
 | Option | Description |
 | --- | --- |
-| `--min-size <size>` | Skip files smaller than size. Supports suffixes: `B`, `KB`, `MB`, `GB` (e.g. `--min-size 1MB`) |
-| `--exclude <patterns>` | Comma-separated list of substrings to exclude from results (e.g. `--exclude .git,cmake-build-debug,vcpkg_installed`) |
+| `--min-size <size>` | Skip files smaller than size. Suffixes: `B`, `KB`, `MB`, `GB` |
+| `--exclude <patterns>` | Comma-separated substrings to exclude (e.g. `.git,cmake-build-debug`) |
 | `--no-color` | Disable ANSI colored output |
+| `--cache <path>` | Enable SQLite hash cache for incremental rescans |
 | `-h, --help` | Show help message |
-| `--cache <path>` | Enable SQLite hash cache for incremental rescans (e.g. `--cache dh_cache.db`) |
-
-### Examples
-
-Scan a directory and find all duplicates:
 
 ```bash
-duphunter /home/user/Photos
+duphunter C:\Projects --min-size 1MB --exclude .git,cmake-build-debug --cache dh_cache.db
 ```
 
-Find only duplicates larger than 1 MB, excluding build and VCS directories:
+## 🖥️ GUI
 
 ```bash
-duphunter C:\Projects --min-size 1MB --exclude .git,cmake-build-debug,vcpkg_installed
+cmake --build --preset dev --target duphunter_gui
+./build/dev/duphunter_gui
 ```
 
-### Sample output
+- Scans run in a worker thread: the window stays responsive, **Cancel** works at any time
+- Table of duplicates: Group / Role (**KEEP** green, **DUP** red) / Path / Size
+- **Delete selected DUPs** with a confirmation dialog showing count and total size; originals (KEEP) are never touched; automatic rescan afterwards
+- Shares the same SQLite cache file with the CLI
 
-```
-Scanning /home/user/Photos...
-Found 14382 files (48.23 GB)
-2 access errors
+![DupHunter GUI](docs/gui.png)
 
-=== RESULTS ===
-Found 47 duplicate groups (312 files, 2.14 GB potential savings)
+### Safety
 
---- Group 1 (4 files, 8.42 MB each, waste: 25.26 MB) ---
-  [KEEP] /home/user/Photos/vacation/IMG_001.jpg
-  [DUP]  /home/user/Photos/backup/IMG_001 (copy).jpg
-  [DUP]  /home/user/Downloads/IMG_001.jpg
-  [DUP]  /home/user/Desktop/IMG_001 - Copy.jpg
-
-...
-
-=== SUMMARY ===
-Total files scanned: 14382
-Duplicate groups:    47
-Total duplicates:    312
-Potential savings:   2.14 GB
-Cache hits: 312 / misses: 0
-
-Time elapsed: 924 ms
-```
+- Deletion targets only `DUP` rows; `KEEP` originals are excluded by construction
+- `std::filesystem::remove` is non-recursive: a non-empty directory can never be deleted by accident
+- Unreadable files are skipped, not hashed to a sentinel (no false duplicates)
 
 ## ⚡ Performance
 
-Measured on a real dataset: 4414 files, 1.11 GB, 263 duplicate groups.
+Measured on a real dataset: **4414 files, 1.11 GB, 263 duplicate groups, 1881 duplicate files (442.45 MB reclaimable)**.
 
-| Run | Cache hits / misses | Time |
-| --- | --- | --- |
-| Cold cache | 0 / 1902 | 47 876 ms |
-| Warm cache | 1902 / 0 | **697 ms** |
+| Run | Cache hits / misses | File content reads | Time |
+| --- | --- | --- | --- |
+| Cold cache | 0 / 2880 | full pipeline | 59 447 ms |
+| Warm cache | 2880 / 0 | **none** | **668 ms** |
 
-**68.7× speedup.** On warm runs the expensive full-file hashing is skipped entirely — hashes come
-from SQLite, validated by `(size, mtime)`. Directory traversal and 4 KB partial hashing still run.
-Results are byte-identical between cold and warm runs.
+**≈89× speedup.** Warm runs perform no file content reads at all — partial hashes are cached too, so even the 4 KB probe is skipped. The cold run persists partial hashes for every size-candidate, which is exactly what makes warm runs read-free. Results are byte-identical between cold and warm runs (guarded by the `WarmCacheMatchesColdResults` regression test).
 
 ## 🏗️ Architecture
 
 ```
 ┌────────────────────────────────────────────────────┐
-│                   CLI / (Qt GUI)                   │
+│              CLI  /  Qt GUI (worker thread)        │
 └──────────────────────┬─────────────────────────────┘
-                       │
                        ▼
 ┌────────────────────────────────────────────────────┐
 │              Scanner (ThreadPool)                  │
@@ -135,34 +131,25 @@ Results are byte-identical between cold and warm runs.
                        ▼
 ┌────────────────────────────────────────────────────┐
 │             Deduplication pipeline                 │
-│  1. Group by size        → ~10% remain             │
-│  2. Partial hash (4 KB)  → ~1%  remain             │
-│  3. Full hash (FNV-1a)   → final groups            │
+│  1. Group by size                                  │
+│  2. Cache lookup: full known → final group         │
+│                   partial known → partial group    │
+│  3. Partial hash (4 KB) for misses only            │
+│  4. Full hash for partial-hash collisions          │
 └──────────────────────┬─────────────────────────────┘
-                       │
                        ▼
-                DuplicateGroup list
+        DuplicateGroup list → CLI print / QTableView
 ```
 
-## 🖥️ GUI
+## 🧪 Tests
 
-Помимо CLI, доступен графический интерфейс на Qt6:
-
-- Сканирование директорий с отображением прогресса
-- Интерактивная таблица дубликатов с группировкой
-- Возможность отмены операции в любой момент
-- Кэширование результатов между запусками
-
-```bash
-# Сборка GUI
-cmake --preset dev -DDUPHUNTER_ENABLE_GUI=ON
-cmake --build --preset dev --target duphunter_gui
-
-# Запуск
-./build/dev/duphunter_gui
-```
+45 CTest entries green: GoogleTest suites (scanner, deduplication, cache, CLI, UTF-8 paths, file ops) plus a QTest suite for the table model. CI runs the matrix on Ubuntu + Windows and a separate ASan/UBSan job.
 
 ## 🛣️ Roadmap
 
 - [ ] xxHash3 integration for ~10× faster hashing on large files
-- [ ] Interactive deletion / symlink / hardlink creation
+- [ ] Multi-row selection in the GUI table (currently single-row)
+- [ ] Determinate progress bar (percentage instead of indeterminate)
+- [ ] UTF-8 `argv` on Windows (`wmain` / `GetCommandLineW`)
+- [ ] Prune cache entries for deleted files
+- [ ] Linux/macOS GUI packaging

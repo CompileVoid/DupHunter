@@ -74,6 +74,9 @@ if (DUPHUNTER_ENABLE_GUI)
             src/gui/scan_worker.h
             src/gui/dup_groups_model.cpp
             src/gui/dup_groups_model.h)
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        set_target_properties(duphunter_gui PROPERTIES WIN32_EXECUTABLE TRUE)
+    endif()
     target_link_libraries(duphunter_gui PRIVATE duphunter_core Qt6::Widgets)
 
     if (BUILD_TESTING)
