@@ -28,17 +28,24 @@ private slots:
   void onStatusChanged(const QString &message);
   void onScanFinished(const DeduplicationResult &result);
   void onError(const QString &error);
+  void onDeleteClicked();
+  void onDeletionFinished(int deleted, int failed);
 
 private:
   void setupUI();
   void setupConnections();
   void setScanningState(bool scanning);
+  void updateDeleteButton();
+
+  bool scanning_ = false;
+  bool deleting_ = false;
 
   QLineEdit *path_edit_ = nullptr;
   QLineEdit *cache_edit_ = nullptr;
   QPushButton *browse_btn_ = nullptr;
   QPushButton *start_btn_ = nullptr;
   QPushButton *cancel_btn_ = nullptr;
+  QPushButton* delete_btn_ = nullptr;
   QProgressBar *progress_bar_ = nullptr;
   QLabel *status_label_ = nullptr;
   QTableView *table_view_ = nullptr;

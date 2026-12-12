@@ -1,8 +1,10 @@
 #include "scan_worker.h"
 #include "duphunter/file_cache.h"
+#include "duphunter/file_ops.h"
 
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 namespace duphunter {
 
@@ -58,5 +60,19 @@ void ScanWorker::startScan(const QString &rootPath, const QString &cachePath) {
 }
 
 void ScanWorker::requestCancel() { cancel_requested_ = true; }
+
+void ScanWorker::deleteFiles(const QStringList &paths) {
+  std::vector<std::filesystem::path> native;
+  native.reserve(static_cast<std::size_t>(paths.size()));
+  for (const QString &s : paths) {
+#ifdef _WIN32
+    native.emplace_back(s.toStdWString());
+#else
+    native.emplace_back(s.toStdString());
+#endif
+  }
+  const DeleteReport report = delete_files(native);
+  emit deletionFinished(report.deleted, report.failed);
+}
 
 } // namespace duphunter
