@@ -38,7 +38,8 @@ add_library(duphunter_core
         src/cli.cpp
         src/db.cpp
         src/file_cache.cpp
-        src/path_utf8.cpp)
+        src/path_utf8.cpp
+        src/file_ops.cpp)
 target_link_libraries(duphunter_core PUBLIC unofficial::sqlite3::sqlite3)
 target_include_directories(duphunter_core PUBLIC include)
 target_link_libraries(duphunter_core PUBLIC dh_sanitizers PRIVATE dh_warnings)
@@ -54,7 +55,8 @@ if (BUILD_TESTING)
             tests/test_deduplication.cpp
             tests/test_cli.cpp
             tests/test_file_cache.cpp
-            tests/test_path_utf8.cpp)
+            tests/test_path_utf8.cpp
+            tests/test_file_ops.cpp)
     target_link_libraries(duphunter_tests PRIVATE duphunter_core dh_warnings GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(duphunter_tests)
